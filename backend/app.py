@@ -84,6 +84,16 @@ join_lock = threading.Lock()
 # Generate a version timestamp once at server startup for cache busting
 VERSION_TIMESTAMP = datetime.now().strftime("%Y%m%d_%H%M%S")
 ASSET_DRAWER_PASS_DEFAULT = os.getenv("ASSET_DRAWER_PASS", "1234")
+PILOT_MODE = (os.getenv("PILOT_MODE") or "").strip().lower()
+WRITE_AUTH_REQUIRED = (os.getenv("STAR_REQUIRE_WRITE_AUTH", "1").strip().lower() in {"1", "true", "yes", "on"})
+WRITE_AUTH_TOKEN = (os.getenv("STAR_WRITE_AUTH_TOKEN") or "").strip()
+WRITE_AUTH_EXEMPT_PATHS = {"/assets/auth"}
+PILLOW_ENDPOINTS_DISABLED = (
+    os.getenv(
+        "STAR_DISABLE_PILLOW_ENDPOINTS",
+        "1" if (PILOT_MODE == "quarantine" or Image is None) else "0",
+    ).strip().lower() in {"1", "true", "yes", "on"}
+)
 
 if is_production_mode():
     hardening_errors = []
@@ -91,6 +101,8 @@ if is_production_mode():
         hardening_errors.append("FLASK_SECRET_KEY / STAR_OFFICE_SECRET is weak (need >=24 chars, non-default)")
     if not is_strong_drawer_pass(ASSET_DRAWER_PASS_DEFAULT):
         hardening_errors.append("ASSET_DRAWER_PASS is weak (do not use default 1234; recommend >=8 chars)")
+    if WRITE_AUTH_REQUIRED and len(WRITE_AUTH_TOKEN) < 16:
+        hardening_errors.append("STAR_WRITE_AUTH_TOKEN is missing/weak (require >=16 chars when STAR_REQUIRE_WRITE_AUTH=1)")
     if hardening_errors:
         raise RuntimeError("Security hardening check failed in production mode: " + "; ".join(hardening_errors))
 
@@ -103,6 +115,56 @@ def _require_asset_editor_auth():
     if _is_asset_editor_authed():
         return None
     return jsonify({"ok": False, "code": "UNAUTHORIZED", "msg": "Asset editor auth required"}), 401
+
+
+def _extract_write_auth_token() -> str:
+    authz = (request.headers.get("Authorization") or "").strip()
+    if authz.lower().startswith("bearer "):
+        return authz.split(" ", 1)[1].strip()
+    for h in ("X-Write-Token", "X-Internal-Token"):
+        v = (request.headers.get(h) or "").strip()
+        if v:
+            return v
+    return ""
+
+
+def _require_write_auth():
+    if not WRITE_AUTH_REQUIRED:
+        return None
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+    if request.path in WRITE_AUTH_EXEMPT_PATHS:
+        return None
+    if not WRITE_AUTH_TOKEN:
+        return jsonify({"ok": False, "code": "WRITE_AUTH_MISCONFIG", "msg": "Write auth token not configured"}), 503
+    provided = _extract_write_auth_token()
+    if provided != WRITE_AUTH_TOKEN:
+        return jsonify({"ok": False, "code": "WRITE_AUTH_REQUIRED", "msg": "Write endpoint requires auth token"}), 401
+    return None
+
+
+def _require_pillow_feature(feature_name: str):
+    if PILLOW_ENDPOINTS_DISABLED:
+        return jsonify({
+            "ok": False,
+            "code": "PILLOW_ENDPOINT_DISABLED",
+            "msg": f"{feature_name} disabled in quarantine/runtime policy",
+        }), 503
+    if Image is None:
+        return jsonify({
+            "ok": False,
+            "code": "PILLOW_UNAVAILABLE",
+            "msg": f"{feature_name} unavailable: Pillow not installed",
+        }), 503
+    return None
+
+
+@app.before_request
+def enforce_write_auth_guard():
+    guard = _require_write_auth()
+    if guard:
+        return guard
+    return None
 
 
 @app.after_request
@@ -1302,6 +1364,9 @@ def assets_generate_rpg_background():
     guard = _require_asset_editor_auth()
     if guard:
         return guard
+    pillow_guard = _require_pillow_feature("generate-rpg-background")
+    if pillow_guard:
+        return pillow_guard
     try:
         req = request.get_json(silent=True) or {}
         custom_prompt = (req.get("prompt") or "").strip() if isinstance(req, dict) else ""
@@ -1365,6 +1430,9 @@ def assets_restore_reference_background():
     guard = _require_asset_editor_auth()
     if guard:
         return guard
+    pillow_guard = _require_pillow_feature("restore-reference-background")
+    if pillow_guard:
+        return pillow_guard
     try:
         target = FRONTEND_PATH / "office_bg_small.webp"
         if not target.exists():
@@ -1806,6 +1874,9 @@ def assets_upload():
     guard = _require_asset_editor_auth()
     if guard:
         return guard
+    pillow_guard = _require_pillow_feature("assets-upload")
+    if pillow_guard:
+        return pillow_guard
     try:
         rel_path = (request.form.get("path") or "").strip().lstrip("/")
         backup = (request.form.get("backup") or "1").strip() != "0"
@@ -1959,6 +2030,9 @@ if __name__ == "__main__":
     if backend_port <= 0:
         backend_port = 18791
 
+    if PILOT_MODE == "quarantine" and backend_host not in {"127.0.0.1", "localhost"}:
+        raise RuntimeError("Quarantine mode requires STAR_BACKEND_HOST=127.0.0.1")
+
     print("=" * 50)
     print("Star Office UI - Backend State Service")
     print("=" * 50)
@@ -1966,6 +2040,9 @@ if __name__ == "__main__":
     print(f"Listening on: http://{backend_host}:{backend_port}")
     mode = "production" if is_production_mode() else "development"
     print(f"Mode: {mode}")
+    print(f"Pilot mode: {PILOT_MODE or 'standard'}")
+    print(f"Write auth required: {WRITE_AUTH_REQUIRED}")
+    print(f"Pillow endpoints disabled: {PILLOW_ENDPOINTS_DISABLED}")
     if is_production_mode():
         print("Security hardening: ENABLED (strict checks)")
     else:

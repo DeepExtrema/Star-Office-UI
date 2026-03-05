@@ -5,6 +5,7 @@ import json, os, time, statistics, urllib.request, urllib.error
 PORT = int(os.getenv("STAR_BACKEND_PORT", "18991"))
 BASE = f"http://127.0.0.1:{PORT}"
 FLAG = os.path.join(os.path.dirname(__file__), "STAR_OFFICE_PILOT.flag")
+WRITE_TOKEN = (os.getenv("STAR_WRITE_AUTH_TOKEN") or os.getenv("PILOT_WRITE_TOKEN") or "").strip()
 
 def req(method: str, path: str, body: dict | None = None):
     data = None
@@ -12,6 +13,8 @@ def req(method: str, path: str, body: dict | None = None):
     if body is not None:
         data = json.dumps(body).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    if WRITE_TOKEN:
+        headers["X-Write-Token"] = WRITE_TOKEN
     r = urllib.request.Request(BASE + path, method=method, data=data, headers=headers)
     t0 = time.perf_counter()
     code = 0
@@ -77,6 +80,7 @@ out = {
     "base_url": BASE,
     "feature_flag": "ON" if os.path.exists(FLAG) else "OFF",
     "rollback_switch_state": "ARMED" if os.path.exists(FLAG) else "DISARMED",
+    "write_token_supplied": bool(WRITE_TOKEN),
     "ttfv": ttfv_probe(),
 }
 health = run_endpoint("GET", "/health", 20)

@@ -1,0 +1,51 @@
+{
+  "base_url": "http://127.0.0.1:18991",
+  "feature_flag": "ON",
+  "rollback_switch_state": "ARMED",
+  "write_token_supplied": true,
+  "ttfv": {
+    "code": 200,
+    "ttfb_ms": 7.53,
+    "ttfv_proxy_ms": 7.53,
+    "full_load_ms": 7.62,
+    "bytes": 243354,
+    "err": ""
+  },
+  "health_probe_stats": {
+    "count": 20,
+    "ok": 20,
+    "errors": 0,
+    "error_rate": 0.0,
+    "avg_ms": 0.68,
+    "p95_ms": 0.85
+  },
+  "status_probe_stats": {
+    "count": 20,
+    "ok": 20,
+    "errors": 0,
+    "error_rate": 0.0,
+    "avg_ms": 0.68,
+    "p95_ms": 0.82
+  },
+  "agents_probe_stats": {
+    "count": 20,
+    "ok": 20,
+    "errors": 0,
+    "error_rate": 0.0,
+    "avg_ms": 1.57,
+    "p95_ms": 2.8
+  },
+  "set_state_probe_stats": {
+    "count": 10,
+    "ok": 10,
+    "errors": 0,
+    "error_rate": 0.0,
+    "avg_ms": 3.57,
+    "p95_ms": 3.69
+  },
+  "endpoint_error_stats": {
+    "total_calls": 70,
+    "total_errors": 0,
+    "error_rate": 0.0
+  }
+}

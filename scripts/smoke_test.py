@@ -6,6 +6,7 @@ Usage:
 
 Optional env:
   SMOKE_AUTH_BEARER=xxxx   # if your gateway/proxy requires bearer auth
+  SMOKE_WRITE_TOKEN=xxxx   # if write endpoints require X-Write-Token / Bearer
 """
 
 from __future__ import annotations
@@ -27,11 +28,13 @@ REQUIRED_ENDPOINTS = [
 ]
 
 
-def req(method: str, url: str, body: dict | None = None, token: str = "") -> tuple[int, str]:
+def req(method: str, url: str, body: dict | None = None, token: str = "", write_token: str = "") -> tuple[int, str]:
     data = None
     headers = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    if write_token:
+        headers["X-Write-Token"] = write_token
     if body is not None:
         data = json.dumps(body).encode("utf-8")
         headers["Content-Type"] = "application/json"
@@ -55,19 +58,26 @@ def main() -> int:
 
     base = args.base_url.rstrip("/")
     token = os.getenv("SMOKE_AUTH_BEARER", "").strip()
+    write_token = os.getenv("SMOKE_WRITE_TOKEN", "").strip()
 
     failures: list[str] = []
     print(f"[smoke] base={base}")
 
     for method, path, expected in REQUIRED_ENDPOINTS:
-        code, body = req(method, base + path, token=token)
+        code, body = req(method, base + path, token=token, write_token=write_token)
         if code != expected:
             failures.append(f"{method} {path}: expected {expected}, got {code}, body={body[:200]}")
         else:
             print(f"  OK  {method} {path} -> {code}")
 
     # non-destructive state update probe
-    code, body = req("POST", base + "/set_state", {"state": "idle", "detail": "smoke-check"}, token=token)
+    code, body = req(
+        "POST",
+        base + "/set_state",
+        {"state": "idle", "detail": "smoke-check"},
+        token=token,
+        write_token=write_token,
+    )
     if code != 200:
         failures.append(f"POST /set_state failed: {code}, body={body[:200]}")
     else:

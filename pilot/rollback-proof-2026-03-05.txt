@@ -1,0 +1,20 @@
+== pre-status ==
+feature_flag=ON
+rollback_switch=ENABLED
+service=RUNNING pid=246366 port=18991
+health_http=200
+== rollback ==
+stopped
+FLAG=OFF
+ROLLBACK=COMPLETE
+== post-rollback-status ==
+feature_flag=OFF
+rollback_switch=READY_OFF
+service=STOPPED
+== re-enable-start ==
+FLAG=ON
+started pid=246551 port=18991
+feature_flag=ON
+rollback_switch=ENABLED
+service=RUNNING pid=246551 port=18991
+health_http=200

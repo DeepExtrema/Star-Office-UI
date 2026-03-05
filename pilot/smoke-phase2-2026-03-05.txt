@@ -1,0 +1,9 @@
+[smoke] base=http://127.0.0.1:18991
+  OK  GET / -> 200
+  OK  GET /health -> 200
+  OK  GET /status -> 200
+  OK  GET /agents -> 200
+  OK  GET /yesterday-memo -> 200
+  OK  POST /set_state -> 200
+
+[smoke] PASS
