@@ -1,0 +1,25 @@
+[status]
+feature_flag=ON
+rollback_switch=ENABLED
+service=RUNNING pid=246551 port=18991
+health_http=200
+[bind]
+LISTEN 0      128                      127.0.0.1:18991      0.0.0.0:*   
+[write-auth-no-token]
+401
+{"code":"WRITE_AUTH_REQUIRED","msg":"Write endpoint requires auth token","ok":false}
+[write-auth-with-token]
+200
+{"status":"ok"}
+[pillow-endpoint-check]
+503
+{"code":"PILLOW_ENDPOINT_DISABLED","msg":"generate-rpg-background disabled in quarantine/runtime policy","ok":false}
+[smoke] base=http://127.0.0.1:18991
+  OK  GET / -> 200
+  OK  GET /health -> 200
+  OK  GET /status -> 200
+  OK  GET /agents -> 200
+  OK  GET /yesterday-memo -> 200
+  OK  POST /set_state -> 200
+
+[smoke] PASS

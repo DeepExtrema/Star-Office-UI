@@ -1,0 +1,9 @@
+[no-token]
+401
+{"code":"WRITE_AUTH_REQUIRED","msg":"Write endpoint requires auth token","ok":false}
+[with-token]
+200
+{"status":"ok"}
+[pillow]
+503
+{"code":"PILLOW_ENDPOINT_DISABLED","msg":"generate-rpg-background disabled in quarantine/runtime policy","ok":false}

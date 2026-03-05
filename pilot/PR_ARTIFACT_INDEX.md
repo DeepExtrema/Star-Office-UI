@@ -17,6 +17,11 @@
   - `pilot/phase2-verification-2026-03-05.txt`
 - Smoke report (write-auth aware):
   - `pilot/smoke-phase2-2026-03-05.txt`
+  - `pilot/dependency-fix-smoke-2026-03-05.txt`
+- Dependency gate closure evidence:
+  - `pilot/pip-audit-phase2-2026-03-05.txt`
+  - `pilot/dependency-fix-verification-2026-03-05.txt`
+  - `pilot/checkpoint-phase2-1009.txt`
 
 ## Cross-workspace artifact (Obsidian)
 - C1-BUILD checkpoint (required path):
